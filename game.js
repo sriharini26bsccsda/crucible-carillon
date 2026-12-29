@@ -74,6 +74,8 @@ window.addEventListener('keydown', (e) => {
     if (tutorial.active) resetTutorial();
   } else if (e.code === 'KeyR') {
     resetTutorial();
+  } else if (e.code === 'KeyC') {
+    startChordChallenge();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -176,7 +178,64 @@ const tutorial = {
   completed: false
 };
 
+// --- First Harmonic Chord ---
+const chordChallenge = {
+  active: false,
+  targetSequence: [1, 2, 3], // C4 -> E4 -> G4 (C Major Triad)
+  progress: 0,
+  unlocked: false,
+  bannerTimer: 0
+};
+
+function startChordChallenge() {
+  tutorial.active = false;
+  chordChallenge.active = true;
+  chordChallenge.progress = 0;
+  chordChallenge.unlocked = false;
+  chordChallenge.bannerTimer = 0;
+  noteLog.textContent = 'First Harmonic Chord: Strike Bell 1 (C4) → Bell 2 (E4) → Bell 3 (G4) in order!';
+}
+
+function playHarmonicChord() {
+  // Play all three bells together as a resonant C Major triad
+  bells.forEach((b) => {
+    playBellSound(b.freq);
+    spawnBellFeedback(b);
+  });
+}
+
+function evaluateChordHit(bell) {
+  if (!chordChallenge.active || chordChallenge.unlocked) return;
+
+  const expectedId = chordChallenge.targetSequence[chordChallenge.progress];
+  if (bell.id === expectedId) {
+    chordChallenge.progress++;
+    if (chordChallenge.progress >= chordChallenge.targetSequence.length) {
+      chordChallenge.unlocked = true;
+      chordChallenge.bannerTimer = 3.5;
+      playHarmonicChord();
+      noteLog.textContent = 'FIRST HARMONIC CHORD CREATED! (C4 + E4 + G4) — Press C to replay.';
+    } else {
+      const nextId = chordChallenge.targetSequence[chordChallenge.progress];
+      noteLog.textContent = `Harmonic Chord (${chordChallenge.progress}/3) — Next: Bell ${nextId}`;
+    }
+  } else {
+    chordChallenge.progress = bell.id === chordChallenge.targetSequence[0] ? 1 : 0;
+    floatingNotes.push({
+      x: bell.x,
+      y: bell.y - bell.radius - 32,
+      vy: -36,
+      life: 1.0,
+      maxLife: 1.0,
+      text: 'SEQUENCE RESET',
+      color: '#ff5252'
+    });
+    noteLog.textContent = 'Out of order! Strike Bell 1 (C4) → Bell 2 (E4) → Bell 3 (G4).';
+  }
+}
+
 function resetTutorial() {
+  chordChallenge.active = false;
   tutorial.stepIndex = 0;
   tutorial.timer = tutorial.beatDuration;
   tutorial.score = 0;
@@ -226,7 +285,7 @@ function evaluateTutorialHit(bell) {
   tutorial.stepIndex++;
   if (tutorial.stepIndex >= tutorial.sequence.length) {
     tutorial.completed = true;
-    noteLog.textContent = `Tutorial Complete! Score: ${tutorial.score} — Press R to replay or T to free-play.`;
+    startChordChallenge();
   } else {
     tutorial.timer = tutorial.beatDuration;
   }
@@ -328,6 +387,7 @@ function update(dt) {
             playBellSound(bell.freq);
             spawnBellFeedback(bell);
             evaluateTutorialHit(bell);
+            evaluateChordHit(bell);
             bell.hitCooldown = 0.25;
             player.hasHitThisSwing = true;
           }
@@ -356,6 +416,10 @@ function update(dt) {
       // Missed beat: reset timer for the same step so player can try again
       tutorial.timer = tutorial.beatDuration;
     }
+  }
+
+  if (chordChallenge.bannerTimer > 0) {
+    chordChallenge.bannerTimer = Math.max(0, chordChallenge.bannerTimer - dt);
   }
 
   // Update Particles
@@ -594,6 +658,61 @@ function draw() {
     ctx.font = '11px monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`Score: ${tutorial.score}  [R] Reset [T] Toggle`, 316, 50);
+    ctx.restore();
+  }
+
+  // First Harmonic Chord HUD
+  if (chordChallenge.active) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.82)';
+    ctx.fillRect(16, 14, 340, 44);
+    ctx.strokeStyle = chordChallenge.unlocked ? '#6eff7a' : '#ffaa2b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(16, 14, 340, 44);
+
+    ctx.fillStyle = chordChallenge.unlocked ? '#6eff7a' : '#ffaa2b';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      chordChallenge.unlocked
+        ? 'FIRST HARMONIC CHORD UNLOCKED!'
+        : `FIRST HARMONIC CHORD  (${chordChallenge.progress}/3)`,
+      26,
+      32
+    );
+
+    chordChallenge.targetSequence.forEach((id, idx) => {
+      const px = 26 + idx * 32;
+      const py = 46;
+      ctx.fillStyle = idx < chordChallenge.progress ? '#6eff7a' : idx === chordChallenge.progress && !chordChallenge.unlocked ? '#ffaa2b' : '#4a3525';
+      ctx.beginPath();
+      ctx.arc(px + 6, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#140d09';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(id), px + 6, py + 3.5);
+    });
+
+    ctx.fillStyle = '#cbb092';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('[C] Replay Chord  [R] Tutorial', 346, 50);
+    ctx.restore();
+  }
+
+  if (chordChallenge.bannerTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, chordChallenge.bannerTimer);
+    ctx.fillStyle = 'rgba(20, 12, 6, 0.85)';
+    ctx.fillRect(canvas.width / 2 - 220, 82, 440, 46);
+    ctx.strokeStyle = '#ffd257';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(canvas.width / 2 - 220, 82, 440, 46);
+    ctx.fillStyle = '#ffd257';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('♪ FIRST HARMONIC CHORD RESONATES! ♪', canvas.width / 2, 111);
     ctx.restore();
   }
 }
