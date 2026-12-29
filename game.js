@@ -142,7 +142,7 @@ function loadLevel(lvl) {
   dualGates.gateB = false;
   resetBellSystems();
 
-  risingWater.active = lvl === 2;
+  risingWater.active = lvl === 2 || lvl === 3;
   risingWater.levelY = 576;
   risingWater.targetY = 576;
   risingWater.timer = 0;
@@ -592,9 +592,9 @@ function update(dt) {
   player.vx = move * effectiveSpeed;
   if (move !== 0) player.facing = move;
 
-  // Jump
+  // Jump (restricted when submerged or slowed by slag)
   if ((keys['KeyW'] || keys['Space'] || keys['ArrowUp']) && player.onGround) {
-    player.vy = player.jumpForce;
+    player.vy = (player.slowTimer > 0 || inWater) ? player.jumpForce * 0.75 : player.jumpForce;
     player.onGround = false;
   }
 
@@ -1119,6 +1119,21 @@ function draw() {
       canvas.width - 118,
       34
     );
+    ctx.restore();
+  }
+
+  // Temporary Control Restriction Warning
+  if (player.slowTimer > 0 || (risingWater.active && player.y + player.h > risingWater.levelY + 12)) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(70, 20, 10, 0.85)';
+    ctx.fillRect(canvas.width / 2 - 125, 14, 250, 28);
+    ctx.strokeStyle = '#ff6b6b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(canvas.width / 2 - 125, 14, 250, 28);
+    ctx.fillStyle = '#ff9e9e';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠ CONTROLS RESTRICTED (SLOWED)', canvas.width / 2, 32);
     ctx.restore();
   }
 
