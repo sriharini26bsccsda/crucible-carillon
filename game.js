@@ -1174,7 +1174,11 @@ function draw() {
     ctx.fillStyle = chordChallenge.unlocked ? '#6eff7a' : '#ffaa2b';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'left';
-    const challengeTitle = currentLevel === 2 ? 'DUAL BELL TARGETS (A & B)' : 'FIRST HARMONIC CHORD';
+    const challengeTitle = currentLevel === 3
+      ? 'COMBINATION RHYTHM (3 PATTERNS)'
+      : currentLevel === 2
+        ? 'DUAL BELL TARGETS (A & B)'
+        : 'FIRST HARMONIC CHORD';
     ctx.fillText(
       chordChallenge.unlocked
         ? `${challengeTitle} UNLOCKED!`
