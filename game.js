@@ -69,6 +69,11 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyJ' || e.code === 'KeyF') {
     triggerHammerSwing();
+  } else if (e.code === 'KeyT') {
+    tutorial.active = !tutorial.active;
+    if (tutorial.active) resetTutorial();
+  } else if (e.code === 'KeyR') {
+    resetTutorial();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -159,6 +164,73 @@ const player = {
 // --- Particles & Floating Notes ---
 const particles = [];
 const floatingNotes = [];
+
+// --- Rhythm Tutorial ---
+const tutorial = {
+  active: true,
+  sequence: [1, 2, 3, 2, 1], // Bell IDs to strike in order
+  stepIndex: 0,
+  beatDuration: 2.2,         // Seconds per beat window
+  timer: 2.2,                // Counts down to 0 (ideal strike at 0.35s)
+  score: 0,
+  completed: false
+};
+
+function resetTutorial() {
+  tutorial.stepIndex = 0;
+  tutorial.timer = tutorial.beatDuration;
+  tutorial.score = 0;
+  tutorial.completed = false;
+  noteLog.textContent = 'Rhythm Tutorial: Follow the shrinking ring and strike when it turns bright gold!';
+}
+
+function evaluateTutorialHit(bell) {
+  if (!tutorial.active || tutorial.completed) return;
+
+  const expectedId = tutorial.sequence[tutorial.stepIndex];
+  if (bell.id !== expectedId) {
+    floatingNotes.push({
+      x: bell.x,
+      y: bell.y - bell.radius - 32,
+      vy: -36,
+      life: 1.0,
+      maxLife: 1.0,
+      text: 'WRONG BELL',
+      color: '#ff5252'
+    });
+    return;
+  }
+
+  // Ideal strike window is when timer is near 0.35s (ring aligns with bell)
+  const diff = Math.abs(tutorial.timer - 0.35);
+  let label = 'GOOD!';
+  let color = '#ffd257';
+  if (diff < 0.25) {
+    label = 'PERFECT!';
+    color = '#6eff7a';
+    tutorial.score += 100;
+  } else {
+    tutorial.score += 50;
+  }
+
+  floatingNotes.push({
+    x: bell.x,
+    y: bell.y - bell.radius - 34,
+    vy: -42,
+    life: 1.1,
+    maxLife: 1.1,
+    text: label,
+    color
+  });
+
+  tutorial.stepIndex++;
+  if (tutorial.stepIndex >= tutorial.sequence.length) {
+    tutorial.completed = true;
+    noteLog.textContent = `Tutorial Complete! Score: ${tutorial.score} — Press R to replay or T to free-play.`;
+  } else {
+    tutorial.timer = tutorial.beatDuration;
+  }
+}
 
 function spawnBellFeedback(bell) {
   bell.ringPulse = 1.0;
@@ -255,6 +327,7 @@ function update(dt) {
           if (dist <= bell.radius + hammerReach) {
             playBellSound(bell.freq);
             spawnBellFeedback(bell);
+            evaluateTutorialHit(bell);
             bell.hitCooldown = 0.25;
             player.hasHitThisSwing = true;
           }
@@ -274,6 +347,15 @@ function update(dt) {
     const angAcc = -stiffness * bell.angle - damping * bell.angVel;
     bell.angVel += angAcc * dt;
     bell.angle += bell.angVel * dt;
+  }
+
+  // Update Rhythm Tutorial Timer
+  if (tutorial.active && !tutorial.completed) {
+    tutorial.timer -= dt;
+    if (tutorial.timer <= -0.35) {
+      // Missed beat: reset timer for the same step so player can try again
+      tutorial.timer = tutorial.beatDuration;
+    }
   }
 
   // Update Particles
@@ -382,6 +464,28 @@ function draw() {
     ctx.font = '12px monospace';
     ctx.textAlign = 'center';
     ctx.fillText(bell.noteName.split(' ')[0], bell.x, bell.y + bell.radius + 26);
+
+    // Visual Rhythm Indicator (Approach Ring + Strike Cue)
+    if (tutorial.active && !tutorial.completed && tutorial.sequence[tutorial.stepIndex] === bell.id) {
+      const progress = Math.max(0, Math.min(1, tutorial.timer / tutorial.beatDuration));
+      const approachRadius = bell.radius + 6 + progress * 58;
+      const inStrikeWindow = Math.abs(tutorial.timer - 0.35) < 0.28;
+
+      ctx.save();
+      ctx.strokeStyle = inStrikeWindow ? '#6eff7a' : '#ffb84d';
+      ctx.lineWidth = inStrikeWindow ? 4 : 2.5;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(bell.x, bell.y, approachRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Cue label above the target bell
+      ctx.fillStyle = inStrikeWindow ? '#6eff7a' : '#ffd257';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(inStrikeWindow ? 'STRIKE!' : 'READY...', bell.x, bell.y - bell.radius - 16);
+      ctx.restore();
+    }
   }
 
   // Player (Blacksmith Adventurer)
@@ -453,6 +557,45 @@ function draw() {
     ctx.fillText(fn.text, fn.x, fn.y);
   }
   ctx.globalAlpha = 1;
+
+  // Rhythm Tutorial HUD Bar
+  if (tutorial.active) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.78)';
+    ctx.fillRect(16, 14, 310, 44);
+    ctx.strokeStyle = '#6e472b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(16, 14, 310, 44);
+
+    ctx.fillStyle = '#ffaa2b';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      tutorial.completed ? 'TUTORIAL COMPLETE!' : `RHYTHM TUTORIAL  (${tutorial.stepIndex + 1}/${tutorial.sequence.length})`,
+      26,
+      32
+    );
+
+    // Sequence pips
+    tutorial.sequence.forEach((id, idx) => {
+      const px = 26 + idx * 28;
+      const py = 46;
+      ctx.fillStyle = idx < tutorial.stepIndex ? '#6eff7a' : idx === tutorial.stepIndex && !tutorial.completed ? '#ffaa2b' : '#4a3525';
+      ctx.beginPath();
+      ctx.arc(px + 6, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#140d09';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(id), px + 6, py + 3.5);
+    });
+
+    ctx.fillStyle = '#cbb092';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Score: ${tutorial.score}  [R] Reset [T] Toggle`, 316, 50);
+    ctx.restore();
+  }
 }
 
 function loop(now) {
