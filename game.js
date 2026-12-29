@@ -137,6 +137,8 @@ function loadLevel(lvl) {
   acousticGate.opening = false;
   acousticGate.openProgress = 0;
   acousticGate.glowIntensity = 0;
+  dualGates.gateA = false;
+  dualGates.gateB = false;
 
   risingWater.active = lvl === 2;
   risingWater.levelY = 576;
@@ -220,6 +222,12 @@ const acousticGate = {
   openProgress: 0, // 0 = sealed, 1 = fully open
   opening: false,
   glowIntensity: 0
+};
+
+// --- Dual Sub-Gates (Level 2: both must be activated before Main Exit opens) ---
+const dualGates = {
+  gateA: false,
+  gateB: false
 };
 
 function openAcousticGate() {
@@ -367,15 +375,28 @@ function evaluateChordHit(bell) {
   const expectedId = chordChallenge.targetSequence[chordChallenge.progress];
   if (bell.id === expectedId) {
     chordChallenge.progress++;
+    if (currentLevel === 2) {
+      if (chordChallenge.progress === 2) {
+        dualGates.gateA = true;
+        noteLog.textContent = 'Gate A Activated! Now strike Group B (3 → 4) to unlock Gate B!';
+      }
+      if (chordChallenge.progress >= chordChallenge.targetSequence.length) {
+        dualGates.gateB = true;
+      }
+    }
     if (chordChallenge.progress >= chordChallenge.targetSequence.length) {
       chordChallenge.unlocked = true;
       chordChallenge.bannerTimer = 3.5;
       playHarmonicChord();
-      openAcousticGate();
-      noteLog.textContent = 'FIRST HARMONIC CHORD CREATED! The Acoustic Gate opens!';
-    } else {
+      if (currentLevel !== 2 || (dualGates.gateA && dualGates.gateB)) {
+        openAcousticGate();
+        noteLog.textContent = currentLevel === 2
+          ? 'BOTH ACOUSTIC GATES ACTIVATED! Main Exit is now open!'
+          : 'FIRST HARMONIC CHORD CREATED! The Acoustic Gate opens!';
+      }
+    } else if (currentLevel !== 2 || chordChallenge.progress !== 2) {
       const nextId = chordChallenge.targetSequence[chordChallenge.progress];
-      noteLog.textContent = `Harmonic Chord (${chordChallenge.progress}/3) — Next: Bell ${nextId}`;
+      noteLog.textContent = `Harmonic Chord (${chordChallenge.progress}/${chordChallenge.targetSequence.length}) — Next: Bell ${nextId}`;
     }
   } else {
     chordChallenge.progress = bell.id === chordChallenge.targetSequence[0] ? 1 : 0;
@@ -1081,7 +1102,10 @@ function draw() {
     ctx.fillStyle = '#cbb092';
     ctx.font = '11px monospace';
     ctx.textAlign = 'right';
-    ctx.fillText('[C] Replay Chord  [R] Tutorial', 346, 50);
+    const gateStatus = currentLevel === 2
+      ? `Gate A:${dualGates.gateA ? 'ON' : 'OFF'}  Gate B:${dualGates.gateB ? 'ON' : 'OFF'}`
+      : '[C] Replay Chord  [R] Tutorial';
+    ctx.fillText(gateStatus, 346, 50);
     ctx.restore();
   }
 
