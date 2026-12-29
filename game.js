@@ -87,6 +87,8 @@ window.addEventListener('keydown', (e) => {
     resetTutorial();
   } else if (e.code === 'KeyC') {
     startChordChallenge();
+  } else if (e.code === 'KeyH') {
+    startAdvancedRhythm();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -309,13 +311,29 @@ const floatingNotes = [];
 // --- Rhythm Tutorial ---
 const tutorial = {
   active: true,
+  advanced: false,
   sequence: [1, 2, 3, 2, 1], // Bell IDs to strike in order
   stepIndex: 0,
   beatDuration: 2.2,         // Seconds per beat window
+  strikeWindow: 0.25,        // Timing window for PERFECT
   timer: 2.2,                // Counts down to 0 (ideal strike at 0.35s)
   score: 0,
   completed: false
 };
+
+function startAdvancedRhythm() {
+  chordChallenge.active = false;
+  tutorial.active = true;
+  tutorial.advanced = true;
+  tutorial.sequence = currentLevel === 2 ? [1, 3, 2, 4, 3, 2, 1] : [1, 3, 2, 1, 3, 2];
+  tutorial.stepIndex = 0;
+  tutorial.beatDuration = 1.25;
+  tutorial.strikeWindow = 0.14;
+  tutorial.timer = tutorial.beatDuration;
+  tutorial.score = 0;
+  tutorial.completed = false;
+  noteLog.textContent = 'ADVANCED RHYTHM: Faster patterns & shorter timing windows! Press H to restart.';
+}
 
 // --- First Harmonic Chord ---
 const chordChallenge = {
@@ -404,10 +422,10 @@ function evaluateTutorialHit(bell) {
   const diff = Math.abs(tutorial.timer - 0.35);
   let label = 'GOOD!';
   let color = '#ffd257';
-  if (diff < 0.25) {
+  if (diff < tutorial.strikeWindow) {
     label = 'PERFECT!';
     color = '#6eff7a';
-    tutorial.score += 100;
+    tutorial.score += tutorial.advanced ? 150 : 100;
   } else {
     tutorial.score += 50;
   }
@@ -849,7 +867,7 @@ function draw() {
     if (tutorial.active && !tutorial.completed && tutorial.sequence[tutorial.stepIndex] === bell.id) {
       const progress = Math.max(0, Math.min(1, tutorial.timer / tutorial.beatDuration));
       const approachRadius = bell.radius + 6 + progress * 58;
-      const inStrikeWindow = Math.abs(tutorial.timer - 0.35) < 0.28;
+      const inStrikeWindow = Math.abs(tutorial.timer - 0.35) < (tutorial.strikeWindow + 0.03);
 
       ctx.save();
       ctx.strokeStyle = inStrikeWindow ? '#6eff7a' : '#ffb84d';
@@ -987,11 +1005,12 @@ function draw() {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(16, 14, 310, 44);
 
-    ctx.fillStyle = '#ffaa2b';
+    ctx.fillStyle = tutorial.advanced ? '#ff6b6b' : '#ffaa2b';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'left';
+    const modeLabel = tutorial.advanced ? 'ADVANCED RHYTHM' : 'RHYTHM TUTORIAL';
     ctx.fillText(
-      tutorial.completed ? 'TUTORIAL COMPLETE!' : `RHYTHM TUTORIAL  (${tutorial.stepIndex + 1}/${tutorial.sequence.length})`,
+      tutorial.completed ? `${modeLabel} COMPLETE!` : `${modeLabel}  (${tutorial.stepIndex + 1}/${tutorial.sequence.length})`,
       26,
       32
     );
