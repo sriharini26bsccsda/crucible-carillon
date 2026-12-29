@@ -3,15 +3,27 @@ const ctx = canvas.getContext('2d');
 const noteLog = document.getElementById('noteLog');
 const victoryOverlay = document.getElementById('victoryOverlay');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
+const mainMenuBtn = document.getElementById('mainMenuBtn');
+const endingStats = document.getElementById('endingStats');
 
 let levelComplete = false;
 let currentLevel = 1;
 let worldWidth = 1024;
 let cameraX = 0;
+let totalPlayTime = 0;
 
 nextLevelBtn.addEventListener('click', () => {
-  const next = currentLevel === 1 ? 2 : currentLevel === 2 ? 3 : 1;
-  loadLevel(next);
+  if (currentLevel === 3) {
+    totalPlayTime = 0;
+    loadLevel(1);
+  } else {
+    loadLevel(currentLevel + 1);
+  }
+});
+
+mainMenuBtn.addEventListener('click', () => {
+  totalPlayTime = 0;
+  loadLevel(1);
 });
 
 // --- Assets ---
@@ -130,6 +142,8 @@ function loadLevel(lvl) {
   currentLevel = lvl;
   levelComplete = false;
   victoryOverlay.classList.remove('visible');
+  endingStats.style.display = 'none';
+  mainMenuBtn.style.display = 'none';
   player.x = 100;
   player.y = GROUND_Y - player.h;
   player.vx = 0;
@@ -597,6 +611,7 @@ function triggerHammerSwing() {
 let lastTime = performance.now();
 
 function update(dt) {
+  if (!levelComplete) totalPlayTime += dt;
   // Horizontal movement (slowed if touching cooling slag or submerged in rising water)
   if (player.slowTimer > 0) player.slowTimer = Math.max(0, player.slowTimer - dt);
   const inWater = risingWater.active && player.y + player.h > risingWater.levelY + 12;
@@ -784,9 +799,14 @@ function update(dt) {
       bells.forEach((b) => { b.ringPulse = 1.0; });
       playHarmonicChord();
     } else if (currentLevel === 3) {
-      titleEl.textContent = 'FINAL FOUNDRY COMPLETE';
-      descEl.textContent = 'The Grand Carillon resounds across the ancient Crucible!';
-      nextLevelBtn.textContent = 'Play Again (Level 1) →';
+      titleEl.textContent = 'CRUCIBLE CARILLON';
+      descEl.textContent = 'ALL THREE LEVELS COMPLETED';
+      const mins = Math.floor(totalPlayTime / 60);
+      const secs = Math.floor(totalPlayTime % 60).toString().padStart(2, '0');
+      endingStats.innerHTML = `Final Score: ${tutorial.score}<br>Total Time: ${mins}:${secs}`;
+      endingStats.style.display = 'block';
+      nextLevelBtn.textContent = 'Restart Game';
+      mainMenuBtn.style.display = 'inline-block';
       bells.forEach((b, idx) => {
         b.ringPulse = 1.0;
         b.angVel = (idx % 2 === 0 ? 1 : -1) * 5.0;
