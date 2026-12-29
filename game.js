@@ -156,6 +156,9 @@ function loadLevel(lvl) {
       { x: 415, y: 330, w: 194, h: 18 },
       { x: 724, y: 380, w: 190, h: 18 }
     );
+    movingPlatforms.push(
+      { baseX: 315, baseY: 390, x: 315, y: 390, prevX: 315, w: 90, h: 16, axis: 'y', range: 65, speed: 1.5, phase: 0 }
+    );
     slagPatches.push(
       { x: 310, y: GROUND_Y - 6, w: 110, h: 10 },
       { x: 605, y: GROUND_Y - 6, w: 110, h: 10 }
@@ -177,9 +180,9 @@ function loadLevel(lvl) {
       { x: 1100, y: 270, w: 280, h: 18 }           // Upper Catwalk Right
     );
     movingPlatforms.push(
-      { baseX: 110, baseY: 380, x: 110, y: 380, w: 110, h: 16, axis: 'y', range: 95, speed: 1.6, phase: 0 },
-      { baseX: 540, baseY: 330, x: 540, y: 330, w: 110, h: 16, axis: 'x', range: 85, speed: 1.4, phase: 1.2 },
-      { baseX: 980, baseY: 360, x: 980, y: 360, w: 110, h: 16, axis: 'y', range: 90, speed: 1.8, phase: 2.4 }
+      { baseX: 110, baseY: 380, x: 110, y: 380, prevX: 110, w: 110, h: 16, axis: 'y', range: 95, speed: 1.6, phase: 0 },
+      { baseX: 540, baseY: 330, x: 540, y: 330, prevX: 540, w: 110, h: 16, axis: 'x', range: 85, speed: 1.4, phase: 1.2 },
+      { baseX: 980, baseY: 360, x: 980, y: 360, prevX: 980, w: 110, h: 16, axis: 'y', range: 90, speed: 1.8, phase: 2.4 }
     );
     slagPatches.push(
       { x: 350, y: GROUND_Y - 6, w: 130, h: 10 },
@@ -502,6 +505,7 @@ function update(dt) {
   // Update Moving Platforms
   const tSec = performance.now() / 1000;
   for (const mp of movingPlatforms) {
+    mp.prevX = mp.x;
     if (mp.axis === 'x') {
       mp.x = mp.baseX + Math.sin(tSec * mp.speed + mp.phase) * mp.range;
     } else {
@@ -520,6 +524,9 @@ function update(dt) {
       player.y = p.y - player.h;
       player.vy = 0;
       player.onGround = true;
+      if (p.prevX !== undefined) {
+        player.x += p.x - p.prevX;
+      }
     }
   }
 
