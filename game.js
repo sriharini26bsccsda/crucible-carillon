@@ -97,6 +97,12 @@ const platforms = [
   { x: 724, y: 380, w: 190, h: 18 }            // Right mechanical platform
 ];
 
+// --- Cooling Slag Patches ---
+const slagPatches = [
+  { x: 310, y: GROUND_Y - 6, w: 110, h: 10 },
+  { x: 605, y: GROUND_Y - 6, w: 110, h: 10 }
+];
+
 // --- Three Musical Bells ---
 const acousticGate = {
   x: 928,
@@ -186,7 +192,8 @@ const player = {
   onGround: false,
   swingTimer: 0,
   swingDuration: 0.26,
-  hasHitThisSwing: false
+  hasHitThisSwing: false,
+  slowTimer: 0
 };
 
 // --- Particles & Floating Notes ---
@@ -361,12 +368,15 @@ function triggerHammerSwing() {
 let lastTime = performance.now();
 
 function update(dt) {
-  // Horizontal movement
+  // Horizontal movement (slowed if touching cooling slag)
+  if (player.slowTimer > 0) player.slowTimer = Math.max(0, player.slowTimer - dt);
+  const effectiveSpeed = player.slowTimer > 0 ? player.speed * 0.45 : player.speed;
+
   let move = 0;
   if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
   if (keys['KeyD'] || keys['ArrowRight']) move += 1;
 
-  player.vx = move * player.speed;
+  player.vx = move * effectiveSpeed;
   if (move !== 0) player.facing = move;
 
   // Jump
@@ -396,6 +406,17 @@ function update(dt) {
       player.y = p.y - player.h;
       player.vy = 0;
       player.onGround = true;
+    }
+  }
+
+  // Cooling Slag collision
+  if (player.onGround) {
+    for (const slag of slagPatches) {
+      const overlapsX = player.x + player.w > slag.x && player.x < slag.x + slag.w;
+      const onFloor = player.y + player.h >= slag.y - 2;
+      if (overlapsX && onFloor) {
+        player.slowTimer = 1.8;
+      }
     }
   }
 
@@ -507,6 +528,19 @@ function draw() {
     ctx.strokeStyle = '#734a28';
     ctx.lineWidth = 2;
     ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+
+  // Cooling Slag Patches
+  for (const slag of slagPatches) {
+    ctx.save();
+    ctx.fillStyle = '#38251e';
+    ctx.fillRect(slag.x, slag.y, slag.w, slag.h);
+    ctx.strokeStyle = '#ff6a00';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = '#ff5500';
+    ctx.shadowBlur = 10;
+    ctx.strokeRect(slag.x, slag.y, slag.w, slag.h);
+    ctx.restore();
   }
 
   // Acoustic Gate
