@@ -98,6 +98,32 @@ const platforms = [
 ];
 
 // --- Three Musical Bells ---
+const acousticGate = {
+  x: 928,
+  y: GROUND_Y - 240,
+  w: 60,
+  h: 240,
+  openProgress: 0, // 0 = sealed, 1 = fully open
+  opening: false,
+  glowIntensity: 0
+};
+
+function openAcousticGate() {
+  acousticGate.opening = true;
+  acousticGate.glowIntensity = 1.0;
+  for (let i = 0; i < 28; i++) {
+    particles.push({
+      x: acousticGate.x + acousticGate.w / 2 + (Math.random() - 0.5) * 30,
+      y: acousticGate.y + Math.random() * acousticGate.h,
+      vx: (Math.random() - 0.5) * 180,
+      vy: -60 - Math.random() * 140,
+      life: 0.8 + Math.random() * 0.5,
+      maxLife: 1.3,
+      color: i % 2 === 0 ? '#ffd257' : '#ff7b00',
+      size: 3 + Math.random() * 3
+    });
+  }
+}
 const bells = [
   {
     id: 1,
@@ -214,7 +240,8 @@ function evaluateChordHit(bell) {
       chordChallenge.unlocked = true;
       chordChallenge.bannerTimer = 3.5;
       playHarmonicChord();
-      noteLog.textContent = 'FIRST HARMONIC CHORD CREATED! (C4 + E4 + G4) — Press C to replay.';
+      openAcousticGate();
+      noteLog.textContent = 'FIRST HARMONIC CHORD CREATED! The Acoustic Gate opens!';
     } else {
       const nextId = chordChallenge.targetSequence[chordChallenge.progress];
       noteLog.textContent = `Harmonic Chord (${chordChallenge.progress}/3) — Next: Bell ${nextId}`;
@@ -353,7 +380,10 @@ function update(dt) {
 
   // Integrate X
   player.x += player.vx * dt;
-  player.x = Math.max(12, Math.min(canvas.width - player.w - 12, player.x));
+  const maxRight = acousticGate.openProgress < 0.7
+    ? acousticGate.x - player.w
+    : canvas.width - player.w - 12;
+  player.x = Math.max(12, Math.min(maxRight, player.x));
 
   // Integrate Y & Platform Collisions
   const prevBottom = player.y + player.h;
@@ -422,6 +452,14 @@ function update(dt) {
     chordChallenge.bannerTimer = Math.max(0, chordChallenge.bannerTimer - dt);
   }
 
+  // Update Acoustic Gate
+  if (acousticGate.opening && acousticGate.openProgress < 1) {
+    acousticGate.openProgress = Math.min(1, acousticGate.openProgress + dt * 0.55);
+  }
+  if (acousticGate.glowIntensity > 0) {
+    acousticGate.glowIntensity = Math.max(0, acousticGate.glowIntensity - dt * 0.35);
+  }
+
   // Update Particles
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
@@ -469,6 +507,37 @@ function draw() {
     ctx.strokeStyle = '#734a28';
     ctx.lineWidth = 2;
     ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+
+  // Acoustic Gate
+  {
+    const lift = acousticGate.openProgress * (acousticGate.h - 18);
+    const gateY = acousticGate.y - lift;
+
+    ctx.save();
+    // Glowing aura when opening
+    if (acousticGate.glowIntensity > 0 || acousticGate.opening) {
+      ctx.shadowColor = '#ffd257';
+      ctx.shadowBlur = 18 + acousticGate.glowIntensity * 30;
+    }
+
+    // Heavy metal gate body
+    ctx.fillStyle = '#2a2421';
+    ctx.fillRect(acousticGate.x, gateY, acousticGate.w, acousticGate.h);
+    ctx.strokeStyle = acousticGate.opening ? '#ffd257' : '#6e5039';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(acousticGate.x, gateY, acousticGate.w, acousticGate.h);
+
+    // Three harmonic rune seals on the gate
+    for (let i = 0; i < 3; i++) {
+      const ry = gateY + 55 + i * 65;
+      const lit = chordChallenge.progress > i || acousticGate.opening;
+      ctx.fillStyle = lit ? '#ffaa2b' : '#4a3525';
+      ctx.beginPath();
+      ctx.arc(acousticGate.x + acousticGate.w / 2, ry, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // Bells
