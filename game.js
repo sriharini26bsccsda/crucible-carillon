@@ -109,6 +109,15 @@ const platforms = [
 ];
 
 // --- Cooling Slag Patches ---
+const risingWater = {
+  active: false,
+  levelY: 576,
+  targetY: 576,
+  timer: 0,
+  interval: 10,
+  stepAmount: 28,
+  minY: 290
+};
 
 function loadLevel(lvl) {
   currentLevel = lvl;
@@ -124,6 +133,11 @@ function loadLevel(lvl) {
   acousticGate.opening = false;
   acousticGate.openProgress = 0;
   acousticGate.glowIntensity = 0;
+
+  risingWater.active = lvl === 2;
+  risingWater.levelY = 576;
+  risingWater.targetY = 576;
+  risingWater.timer = 0;
 
   platforms.length = 0;
   movingPlatforms.length = 0;
@@ -450,9 +464,10 @@ function triggerHammerSwing() {
 let lastTime = performance.now();
 
 function update(dt) {
-  // Horizontal movement (slowed if touching cooling slag)
+  // Horizontal movement (slowed if touching cooling slag or submerged in rising water)
   if (player.slowTimer > 0) player.slowTimer = Math.max(0, player.slowTimer - dt);
-  const effectiveSpeed = player.slowTimer > 0 ? player.speed * 0.45 : player.speed;
+  const inWater = risingWater.active && player.y + player.h > risingWater.levelY + 12;
+  const effectiveSpeed = (player.slowTimer > 0 || inWater) ? player.speed * 0.45 : player.speed;
 
   let move = 0;
   if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
@@ -575,6 +590,16 @@ function update(dt) {
   }
   if (acousticGate.glowIntensity > 0) {
     acousticGate.glowIntensity = Math.max(0, acousticGate.glowIntensity - dt * 0.35);
+  }
+
+  // Update Rising Water (rises every 10 seconds)
+  if (risingWater.active && !levelComplete) {
+    risingWater.timer += dt;
+    if (risingWater.timer >= risingWater.interval) {
+      risingWater.timer = 0;
+      risingWater.targetY = Math.max(risingWater.minY, risingWater.targetY - risingWater.stepAmount);
+    }
+    risingWater.levelY += (risingWater.targetY - risingWater.levelY) * Math.min(1, dt * 2.5);
   }
 
   // Trigger Level 1 Complete when passing through the opened Acoustic Gate
@@ -854,6 +879,39 @@ function draw() {
   ctx.globalAlpha = 1;
 
   ctx.restore(); // End world camera transform
+
+  // Rising Water Overlay
+  if (risingWater.active && risingWater.levelY < canvas.height) {
+    ctx.save();
+    const waterGrad = ctx.createLinearGradient(0, risingWater.levelY, 0, canvas.height);
+    waterGrad.addColorStop(0, 'rgba(45, 155, 210, 0.45)');
+    waterGrad.addColorStop(1, 'rgba(15, 65, 100, 0.72)');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, risingWater.levelY, canvas.width, canvas.height - risingWater.levelY);
+
+    ctx.strokeStyle = 'rgba(150, 225, 255, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, risingWater.levelY);
+    ctx.lineTo(canvas.width, risingWater.levelY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (risingWater.active) {
+    const secsLeft = Math.max(0, Math.ceil(risingWater.interval - risingWater.timer));
+    ctx.save();
+    ctx.fillStyle = 'rgba(12, 24, 34, 0.8)';
+    ctx.fillRect(canvas.width - 210, 14, 194, 32);
+    ctx.strokeStyle = '#4da6d9';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(canvas.width - 210, 14, 194, 32);
+    ctx.fillStyle = '#9be2ff';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`WATER SURGE IN: ${secsLeft}s`, canvas.width - 113, 34);
+    ctx.restore();
+  }
 
   // Rhythm Tutorial HUD Bar
   if (tutorial.active) {
