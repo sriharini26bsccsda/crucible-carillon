@@ -162,8 +162,8 @@ function loadLevel(lvl) {
       { baseX: 315, baseY: 390, x: 315, y: 390, prevX: 315, w: 90, h: 16, axis: 'y', range: 65, speed: 1.5, phase: 0 }
     );
     slagPatches.push(
-      { x: 310, y: GROUND_Y - 6, w: 110, h: 10 },
-      { x: 605, y: GROUND_Y - 6, w: 110, h: 10 }
+      { x: 310, y: GROUND_Y - 6, w: 110, h: 10, interval: 4.5, activeDuration: 2.6, phase: 0.0, visible: true },
+      { x: 605, y: GROUND_Y - 6, w: 110, h: 10, interval: 5.5, activeDuration: 3.0, phase: 2.1, visible: true }
     );
     bells.push(
       { id: 1, name: 'Foundry Bass Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 205, y: 250, radius: 36, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
@@ -187,9 +187,9 @@ function loadLevel(lvl) {
       { baseX: 980, baseY: 360, x: 980, y: 360, prevX: 980, w: 110, h: 16, axis: 'y', range: 90, speed: 1.8, phase: 2.4 }
     );
     slagPatches.push(
-      { x: 350, y: GROUND_Y - 6, w: 130, h: 10 },
-      { x: 780, y: GROUND_Y - 6, w: 140, h: 10 },
-      { x: 1200, y: GROUND_Y - 6, w: 120, h: 10 }
+      { x: 350, y: GROUND_Y - 6, w: 130, h: 10, interval: 4.2, activeDuration: 2.5, phase: 0.0, visible: true },
+      { x: 780, y: GROUND_Y - 6, w: 140, h: 10, interval: 5.8, activeDuration: 3.2, phase: 1.7, visible: true },
+      { x: 1200, y: GROUND_Y - 6, w: 120, h: 10, interval: 5.0, activeDuration: 2.8, phase: 3.1, visible: true }
     );
     levers.push(
       { x: 200, y: GROUND_Y, w: 24, h: 36, activated: false, submerged: false },
@@ -552,9 +552,16 @@ function update(dt) {
   const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width * 0.4));
   cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
 
+  // Update Slag Hazards (appear & disappear at different intervals)
+  for (const slag of slagPatches) {
+    const cyclePos = (tSec + slag.phase) % slag.interval;
+    slag.visible = cyclePos < slag.activeDuration;
+  }
+
   // Cooling Slag collision
   if (player.onGround) {
     for (const slag of slagPatches) {
+      if (!slag.visible) continue;
       const overlapsX = player.x + player.w > slag.x && player.x < slag.x + slag.w;
       const onFloor = player.y + player.h >= slag.y - 2;
       if (overlapsX && onFloor) {
@@ -760,8 +767,9 @@ function draw() {
     ctx.restore();
   }
 
-  // Cooling Slag Patches
+  // Cooling Slag Patches (appear & disappear at intervals)
   for (const slag of slagPatches) {
+    if (!slag.visible) continue;
     ctx.save();
     ctx.fillStyle = '#38251e';
     ctx.fillRect(slag.x, slag.y, slag.w, slag.h);
