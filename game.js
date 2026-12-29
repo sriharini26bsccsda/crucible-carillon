@@ -947,6 +947,28 @@ function draw() {
     ctx.restore();
   }
 
+  // Grand Carillon Centerpiece (Level 3)
+  if (currentLevel === 3) {
+    ctx.save();
+    const carillonLit = acousticGate.opening;
+    ctx.strokeStyle = carillonLit ? '#ffd257' : '#7a5230';
+    ctx.lineWidth = 6;
+    ctx.shadowColor = carillonLit ? '#ffd257' : 'rgba(255, 130, 30, 0.25)';
+    ctx.shadowBlur = carillonLit ? 28 : 8;
+    // Ornate central carillon arch
+    ctx.strokeRect(860, 40, 300, 238);
+    ctx.beginPath();
+    ctx.moveTo(860, 90);
+    ctx.lineTo(1160, 90);
+    ctx.stroke();
+
+    ctx.fillStyle = carillonLit ? '#ffd257' : '#d6a972';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GRAND CARILLON', 1010, 72);
+    ctx.restore();
+  }
+
   // Bells
   for (const bell of bells) {
     // Support chain
