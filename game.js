@@ -140,6 +140,7 @@ function loadLevel(lvl) {
   acousticGate.glowIntensity = 0;
   dualGates.gateA = false;
   dualGates.gateB = false;
+  resetBellSystems();
 
   risingWater.active = lvl === 2;
   risingWater.levelY = 576;
@@ -258,6 +259,43 @@ const dualGates = {
   gateA: false,
   gateB: false
 };
+
+// --- Three Independent Bell Systems (Level 3) ---
+const bellSystems = {
+  s1: { pattern: [1, 2], progress: 0, done: false },
+  s2: { pattern: [2, 3, 2], progress: 0, done: false },
+  s3: { pattern: [3, 4, 3], progress: 0, done: false }
+};
+
+function resetBellSystems() {
+  bellSystems.s1.progress = 0; bellSystems.s1.done = false;
+  bellSystems.s2.progress = 0; bellSystems.s2.done = false;
+  bellSystems.s3.progress = 0; bellSystems.s3.done = false;
+}
+
+function evaluateBellSystems(bell) {
+  if (currentLevel !== 3) return;
+  for (const key of ['s1', 's2', 's3']) {
+    const sys = bellSystems[key];
+    if (sys.done) continue;
+    if (bell.id === sys.pattern[sys.progress]) {
+      sys.progress++;
+      if (sys.progress >= sys.pattern.length) {
+        sys.done = true;
+        noteLog.textContent = `Bell System ${key.toUpperCase()} Activated!`;
+      }
+    } else if (bell.id === sys.pattern[0]) {
+      sys.progress = 1;
+    }
+  }
+  if (bellSystems.s1.done && bellSystems.s2.done && bellSystems.s3.done && !acousticGate.opening) {
+    chordChallenge.unlocked = true;
+    chordChallenge.bannerTimer = 3.5;
+    playHarmonicChord();
+    openAcousticGate();
+    noteLog.textContent = 'ALL THREE BELL SYSTEMS HARMONIZED! Final Exit is open!';
+  }
+}
 
 function openAcousticGate() {
   acousticGate.opening = true;
@@ -639,6 +677,7 @@ function update(dt) {
             spawnBellFeedback(bell);
             evaluateTutorialHit(bell);
             evaluateChordHit(bell);
+            evaluateBellSystems(bell);
             bell.hitCooldown = 0.25;
             player.hasHitThisSwing = true;
           }
@@ -1162,7 +1201,9 @@ function draw() {
     ctx.textAlign = 'right';
     const gateStatus = currentLevel === 2
       ? `Gate A:${dualGates.gateA ? 'ON' : 'OFF'}  Gate B:${dualGates.gateB ? 'ON' : 'OFF'}`
-      : '[C] Replay Chord  [R] Tutorial';
+      : currentLevel === 3
+        ? `S1:${bellSystems.s1.done ? 'OK' : '..'} S2:${bellSystems.s2.done ? 'OK' : '..'} S3:${bellSystems.s3.done ? 'OK' : '..'}`
+        : '[C] Replay Chord  [R] Tutorial';
     ctx.fillText(gateStatus, 346, 50);
     ctx.restore();
   }
