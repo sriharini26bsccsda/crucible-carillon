@@ -687,19 +687,32 @@ function update(dt) {
     }
   }
 
-  // Trigger Level 1 Complete when passing through the opened Acoustic Gate
+  // Trigger Level Complete when passing through the opened Acoustic Gate
   if (!levelComplete && acousticGate.openProgress >= 0.7 && player.x + player.w >= acousticGate.x + 18) {
     levelComplete = true;
+    const titleEl = victoryOverlay.querySelector('h1');
+    const descEl = victoryOverlay.querySelector('p');
+    if (currentLevel === 2) {
+      titleEl.textContent = 'LEVEL 2 COMPLETE';
+      descEl.textContent = 'You mastered the Twin-Lane Foundry above the rising tide!';
+      nextLevelBtn.textContent = 'Play Again (Level 1) →';
+      bells.forEach((b) => { b.ringPulse = 1.0; });
+      playHarmonicChord();
+    } else {
+      titleEl.textContent = 'LEVEL 1 COMPLETE';
+      descEl.textContent = 'The First Harmonic Chord echoes through the Crucible.';
+      nextLevelBtn.textContent = 'Next Level →';
+    }
     victoryOverlay.classList.add('visible');
-    noteLog.textContent = 'Level 1 Complete! Click "Next Level →" to continue.';
-    for (let i = 0; i < 40; i++) {
+    noteLog.textContent = `Level ${currentLevel} Complete!`;
+    for (let i = 0; i < 48; i++) {
       particles.push({
-        x: canvas.width * 0.5 + (Math.random() - 0.5) * 360,
-        y: canvas.height * 0.5 + (Math.random() - 0.5) * 140,
-        vx: (Math.random() - 0.5) * 200,
-        vy: -80 - Math.random() * 160,
-        life: 1.2 + Math.random() * 0.8,
-        maxLife: 2.0,
+        x: canvas.width * 0.5 + (Math.random() - 0.5) * 420,
+        y: canvas.height * 0.5 + (Math.random() - 0.5) * 160,
+        vx: (Math.random() - 0.5) * 220,
+        vy: -90 - Math.random() * 170,
+        life: 1.4 + Math.random() * 0.9,
+        maxLife: 2.3,
         color: i % 2 === 0 ? '#ffd257' : '#ff8c1a',
         size: 3 + Math.random() * 3.5
       });
