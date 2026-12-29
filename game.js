@@ -1,6 +1,24 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const noteLog = document.getElementById('noteLog');
+const victoryOverlay = document.getElementById('victoryOverlay');
+const nextLevelBtn = document.getElementById('nextLevelBtn');
+
+let levelComplete = false;
+
+nextLevelBtn.addEventListener('click', () => {
+  levelComplete = false;
+  victoryOverlay.classList.remove('visible');
+  player.x = 100;
+  player.y = GROUND_Y - player.h;
+  player.vx = 0;
+  player.vy = 0;
+  acousticGate.opening = false;
+  acousticGate.openProgress = 0;
+  acousticGate.glowIntensity = 0;
+  resetTutorial();
+  noteLog.textContent = 'Level 2 coming soon! Replaying Level 1.';
+});
 
 // --- Assets ---
 const bgImg = new Image();
@@ -479,6 +497,25 @@ function update(dt) {
   }
   if (acousticGate.glowIntensity > 0) {
     acousticGate.glowIntensity = Math.max(0, acousticGate.glowIntensity - dt * 0.35);
+  }
+
+  // Trigger Level 1 Complete when passing through the opened Acoustic Gate
+  if (!levelComplete && acousticGate.openProgress >= 0.7 && player.x + player.w >= acousticGate.x + 18) {
+    levelComplete = true;
+    victoryOverlay.classList.add('visible');
+    noteLog.textContent = 'Level 1 Complete! Click "Next Level →" to continue.';
+    for (let i = 0; i < 40; i++) {
+      particles.push({
+        x: canvas.width * 0.5 + (Math.random() - 0.5) * 360,
+        y: canvas.height * 0.5 + (Math.random() - 0.5) * 140,
+        vx: (Math.random() - 0.5) * 200,
+        vy: -80 - Math.random() * 160,
+        life: 1.2 + Math.random() * 0.8,
+        maxLife: 2.0,
+        color: i % 2 === 0 ? '#ffd257' : '#ff8c1a',
+        size: 3 + Math.random() * 3.5
+      });
+    }
   }
 
   // Update Particles

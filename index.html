@@ -65,6 +65,54 @@
       color: #d6a972;
       min-height: 20px;
     }
+    .stage {
+      position: relative;
+      display: inline-block;
+    }
+    #victoryOverlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 8, 5, 0.72);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      border-radius: 0 0 8px 8px;
+    }
+    #victoryOverlay.visible {
+      display: flex;
+    }
+    #victoryOverlay h1 {
+      font-size: 42px;
+      letter-spacing: 0.12em;
+      color: #ffd257;
+      text-shadow: 0 0 24px rgba(255, 160, 40, 0.85);
+      animation: pulseGlow 1.6s ease-in-out infinite alternate;
+    }
+    #victoryOverlay p {
+      color: #f4d7b2;
+      font-size: 15px;
+    }
+    #nextLevelBtn {
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #1a0f08;
+      background: linear-gradient(180deg, #ffd257, #ff8c1a);
+      border: 2px solid #ffe49e;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 140, 26, 0.6);
+    }
+    #nextLevelBtn:hover {
+      filter: brightness(1.08);
+    }
+    @keyframes pulseGlow {
+      from { transform: scale(1); text-shadow: 0 0 18px rgba(255, 160, 40, 0.7); }
+      to { transform: scale(1.04); text-shadow: 0 0 34px rgba(255, 210, 87, 1); }
+    }
   </style>
 </head>
 <body>
@@ -76,7 +124,14 @@
       <kbd>J</kbd> or <kbd>Click</kbd> Strike with Hammer
     </div>
   </div>
-  <canvas id="game" width="1024" height="576"></canvas>
+  <div class="stage">
+    <canvas id="game" width="1024" height="576"></canvas>
+    <div id="victoryOverlay">
+      <h1>LEVEL 1 COMPLETE</h1>
+      <p>The First Harmonic Chord echoes through the Crucible.</p>
+      <button id="nextLevelBtn">Next Level →</button>
+    </div>
+  </div>
   <div class="note-log" id="noteLog">Strike the three bronze bells with your hammer to hear their notes.</div>
   <script src="game.js"></script>
 </body>
