@@ -787,7 +787,10 @@ function update(dt) {
       titleEl.textContent = 'FINAL FOUNDRY COMPLETE';
       descEl.textContent = 'The Grand Carillon resounds across the ancient Crucible!';
       nextLevelBtn.textContent = 'Play Again (Level 1) →';
-      bells.forEach((b) => { b.ringPulse = 1.0; });
+      bells.forEach((b, idx) => {
+        b.ringPulse = 1.0;
+        b.angVel = (idx % 2 === 0 ? 1 : -1) * 5.0;
+      });
       playHarmonicChord();
     } else {
       titleEl.textContent = 'LEVEL 1 COMPLETE';
@@ -892,13 +895,13 @@ function draw() {
     ctx.restore();
   }
 
-  // Molten Channels in Level 3
+  // Molten Channels in Level 3 (glows brightly during Final Victory)
   if (currentLevel === 3) {
     ctx.save();
-    ctx.fillStyle = '#ff5e00';
+    ctx.fillStyle = levelComplete ? '#ffb84d' : '#ff5e00';
     ctx.shadowColor = '#ff7b00';
-    ctx.shadowBlur = 18;
-    ctx.fillRect(0, GROUND_Y + 4, worldWidth, 8);
+    ctx.shadowBlur = levelComplete ? 38 : 18;
+    ctx.fillRect(0, GROUND_Y + 4, worldWidth, levelComplete ? 12 : 8);
     ctx.restore();
   }
 
