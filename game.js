@@ -90,6 +90,8 @@ window.addEventListener('keydown', (e) => {
     startChordChallenge();
   } else if (e.code === 'KeyH') {
     startAdvancedRhythm();
+  } else if (e.code === 'KeyP') {
+    startPrecisionChallenge();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -408,6 +410,21 @@ function startAdvancedRhythm() {
   tutorial.score = 0;
   tutorial.completed = false;
   noteLog.textContent = 'ADVANCED RHYTHM: Faster patterns & shorter timing windows! Press H to restart.';
+}
+
+function startPrecisionChallenge() {
+  chordChallenge.active = false;
+  tutorial.active = true;
+  tutorial.advanced = true;
+  tutorial.precision = true;
+  tutorial.sequence = currentLevel >= 2 ? [1, 3, 2, 4, 2, 3, 1, 4] : [1, 3, 2, 3, 1, 2, 3, 1];
+  tutorial.stepIndex = 0;
+  tutorial.beatDuration = 1.05;
+  tutorial.strikeWindow = 0.10;
+  tutorial.timer = tutorial.beatDuration;
+  tutorial.score = 0;
+  tutorial.completed = false;
+  noteLog.textContent = 'PRECISION CHALLENGE: 8-note sequence with tight 0.10s PERFECT window! Press P to restart.';
 }
 
 // --- First Harmonic Chord ---
@@ -1149,7 +1166,11 @@ function draw() {
     ctx.fillStyle = tutorial.advanced ? '#ff6b6b' : '#ffaa2b';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'left';
-    const modeLabel = tutorial.advanced ? 'ADVANCED RHYTHM' : 'RHYTHM TUTORIAL';
+    const modeLabel = tutorial.precision
+      ? 'PRECISION CHALLENGE'
+      : tutorial.advanced
+        ? 'ADVANCED RHYTHM'
+        : 'RHYTHM TUTORIAL';
     ctx.fillText(
       tutorial.completed ? `${modeLabel} COMPLETE!` : `${modeLabel}  (${tutorial.stepIndex + 1}/${tutorial.sequence.length})`,
       26,
