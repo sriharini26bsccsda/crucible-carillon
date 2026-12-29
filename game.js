@@ -10,7 +10,8 @@ let worldWidth = 1024;
 let cameraX = 0;
 
 nextLevelBtn.addEventListener('click', () => {
-  loadLevel(currentLevel === 1 ? 2 : 1);
+  const next = currentLevel === 1 ? 2 : currentLevel === 2 ? 3 : 1;
+  loadLevel(next);
 });
 
 // --- Assets ---
@@ -206,6 +207,34 @@ function loadLevel(lvl) {
     chordChallenge.targetSequence = [1, 2, 3, 4];
     startChordChallenge();
     noteLog.textContent = 'Level 2: Dual Bell Targets — Activate Group A (1→2) then Group B (3→4) in rhythm!';
+  } else {
+    // Level 3: Final Foundry — Largest environment, 3 interconnected platforms, enormous bells, molten channels
+    worldWidth = 2200;
+    acousticGate.x = 2090;
+    platforms.push(
+      { x: 0, y: GROUND_Y, w: 2200, h: 76 },       // Molten Channel Floor
+      { x: 180, y: 390, w: 460, h: 18 },            // Tier 1: Lower Platform
+      { x: 740, y: 280, w: 540, h: 18 },            // Tier 2: Middle Platform
+      { x: 1380, y: 175, w: 560, h: 18 }            // Tier 3: Upper Platform
+    );
+    movingPlatforms.push(
+      { baseX: 600, baseY: 335, x: 600, y: 335, prevX: 600, w: 110, h: 16, axis: 'y', range: 60, speed: 1.6, phase: 0 },
+      { baseX: 1260, baseY: 225, x: 1260, y: 225, prevX: 1260, w: 110, h: 16, axis: 'y', range: 55, speed: 1.7, phase: 1.4 }
+    );
+    slagPatches.push(
+      { x: 320, y: GROUND_Y - 6, w: 160, h: 10, interval: 4.5, activeDuration: 2.7, phase: 0.0, visible: true },
+      { x: 960, y: GROUND_Y - 6, w: 180, h: 10, interval: 5.2, activeDuration: 3.0, phase: 1.5, visible: true },
+      { x: 1620, y: GROUND_Y - 6, w: 170, h: 10, interval: 4.8, activeDuration: 2.8, phase: 2.8, visible: true }
+    );
+    bells.push(
+      { id: 1, group: 'A', name: 'Colossus Bass Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 410, y: 260, radius: 46, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 2, group: 'A', name: 'Crucible Heart Bell', noteName: 'E4 (329.6 Hz)', freq: 329.63, x: 1010, y: 155, radius: 44, color: '#d99043', glowColor: '#ffaa2b', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 3, group: 'B', name: 'Apex Chime Bell', noteName: 'G4 (392.0 Hz)', freq: 392.00, x: 1560, y: 75, radius: 42, color: '#e6a555', glowColor: '#ffd257', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 4, group: 'B', name: 'Grand Carillon Bell', noteName: 'C5 (523.3 Hz)', freq: 523.25, x: 1800, y: 75, radius: 40, color: '#f0b869', glowColor: '#ffe07d', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 }
+    );
+    chordChallenge.targetSequence = [1, 2, 3, 4];
+    startChordChallenge();
+    noteLog.textContent = 'Level 3: The Final Foundry — Ascend the 3 interconnected platforms and ring the enormous bells!';
   }
 }
 const slagPatches = [
@@ -695,6 +724,12 @@ function update(dt) {
     if (currentLevel === 2) {
       titleEl.textContent = 'LEVEL 2 COMPLETE';
       descEl.textContent = 'You mastered the Twin-Lane Foundry above the rising tide!';
+      nextLevelBtn.textContent = 'Next Level (Final Foundry) →';
+      bells.forEach((b) => { b.ringPulse = 1.0; });
+      playHarmonicChord();
+    } else if (currentLevel === 3) {
+      titleEl.textContent = 'FINAL FOUNDRY COMPLETE';
+      descEl.textContent = 'The Grand Carillon resounds across the ancient Crucible!';
       nextLevelBtn.textContent = 'Play Again (Level 1) →';
       bells.forEach((b) => { b.ringPulse = 1.0; });
       playHarmonicChord();
@@ -798,6 +833,16 @@ function draw() {
       ctx.textAlign = 'center';
       ctx.fillText('SUBMERGED', lever.x + lever.w / 2, lever.y - lever.h - 8);
     }
+    ctx.restore();
+  }
+
+  // Molten Channels in Level 3
+  if (currentLevel === 3) {
+    ctx.save();
+    ctx.fillStyle = '#ff5e00';
+    ctx.shadowColor = '#ff7b00';
+    ctx.shadowBlur = 18;
+    ctx.fillRect(0, GROUND_Y + 4, worldWidth, 8);
     ctx.restore();
   }
 
