@@ -5,19 +5,12 @@ const victoryOverlay = document.getElementById('victoryOverlay');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 let levelComplete = false;
+let currentLevel = 1;
+let worldWidth = 1024;
+let cameraX = 0;
 
 nextLevelBtn.addEventListener('click', () => {
-  levelComplete = false;
-  victoryOverlay.classList.remove('visible');
-  player.x = 100;
-  player.y = GROUND_Y - player.h;
-  player.vx = 0;
-  player.vy = 0;
-  acousticGate.opening = false;
-  acousticGate.openProgress = 0;
-  acousticGate.glowIntensity = 0;
-  resetTutorial();
-  noteLog.textContent = 'Level 2 coming soon! Replaying Level 1.';
+  loadLevel(currentLevel === 1 ? 2 : 1);
 });
 
 // --- Assets ---
@@ -116,6 +109,75 @@ const platforms = [
 ];
 
 // --- Cooling Slag Patches ---
+
+function loadLevel(lvl) {
+  currentLevel = lvl;
+  levelComplete = false;
+  victoryOverlay.classList.remove('visible');
+  player.x = 100;
+  player.y = GROUND_Y - player.h;
+  player.vx = 0;
+  player.vy = 0;
+  player.slowTimer = 0;
+  cameraX = 0;
+
+  acousticGate.opening = false;
+  acousticGate.openProgress = 0;
+  acousticGate.glowIntensity = 0;
+
+  platforms.length = 0;
+  movingPlatforms.length = 0;
+  slagPatches.length = 0;
+  bells.length = 0;
+
+  if (lvl === 1) {
+    worldWidth = 1024;
+    acousticGate.x = 928;
+    platforms.push(
+      { x: 0, y: GROUND_Y, w: 1024, h: 76 },
+      { x: 110, y: 380, w: 190, h: 18 },
+      { x: 415, y: 330, w: 194, h: 18 },
+      { x: 724, y: 380, w: 190, h: 18 }
+    );
+    slagPatches.push(
+      { x: 310, y: GROUND_Y - 6, w: 110, h: 10 },
+      { x: 605, y: GROUND_Y - 6, w: 110, h: 10 }
+    );
+    bells.push(
+      { id: 1, name: 'Foundry Bass Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 205, y: 250, radius: 36, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 2, name: 'Carillon Heart Bell', noteName: 'E4 (329.6 Hz)', freq: 329.63, x: 512, y: 200, radius: 32, color: '#d99043', glowColor: '#ffaa2b', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 3, name: 'Crucible Chime Bell', noteName: 'G4 (392.0 Hz)', freq: 392.00, x: 819, y: 250, radius: 28, color: '#e6a555', glowColor: '#ffd257', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 }
+    );
+    resetTutorial();
+  } else {
+    // Level 2: Larger Twin-Lane Foundry with Moving Platforms & 4 Bells
+    worldWidth = 1600;
+    acousticGate.x = 1500;
+    platforms.push(
+      { x: 0, y: GROUND_Y, w: 1600, h: 76 },      // Lower Molten Lane
+      { x: 240, y: 270, w: 280, h: 18 },           // Upper Catwalk Left
+      { x: 660, y: 250, w: 300, h: 18 },           // Upper Catwalk Center
+      { x: 1100, y: 270, w: 280, h: 18 }           // Upper Catwalk Right
+    );
+    movingPlatforms.push(
+      { baseX: 110, baseY: 380, x: 110, y: 380, w: 110, h: 16, axis: 'y', range: 95, speed: 1.6, phase: 0 },
+      { baseX: 540, baseY: 330, x: 540, y: 330, w: 110, h: 16, axis: 'x', range: 85, speed: 1.4, phase: 1.2 },
+      { baseX: 980, baseY: 360, x: 980, y: 360, w: 110, h: 16, axis: 'y', range: 90, speed: 1.8, phase: 2.4 }
+    );
+    slagPatches.push(
+      { x: 350, y: GROUND_Y - 6, w: 130, h: 10 },
+      { x: 780, y: GROUND_Y - 6, w: 140, h: 10 },
+      { x: 1200, y: GROUND_Y - 6, w: 120, h: 10 }
+    );
+    bells.push(
+      { id: 1, name: 'Lower Forge Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 380, y: 170, radius: 34, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 2, name: 'Upper Catwalk Bell', noteName: 'E4 (329.6 Hz)', freq: 329.63, x: 810, y: 150, radius: 32, color: '#d99043', glowColor: '#ffaa2b', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 3, name: 'Molten Pit Bell', noteName: 'G4 (392.0 Hz)', freq: 392.00, x: 1240, y: 170, radius: 30, color: '#e6a555', glowColor: '#ffd257', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 }
+    );
+    startChordChallenge();
+    noteLog.textContent = 'Level 2: Twin-Lane Foundry — Use moving platforms to reach the upper catwalk bells!';
+  }
+}
 const slagPatches = [
   { x: 310, y: GROUND_Y - 6, w: 110, h: 10 },
   { x: 605, y: GROUND_Y - 6, w: 110, h: 10 }
@@ -410,15 +472,25 @@ function update(dt) {
   player.x += player.vx * dt;
   const maxRight = acousticGate.openProgress < 0.7
     ? acousticGate.x - player.w
-    : canvas.width - player.w - 12;
+    : worldWidth - player.w - 12;
   player.x = Math.max(12, Math.min(maxRight, player.x));
+
+  // Update Moving Platforms
+  const tSec = performance.now() / 1000;
+  for (const mp of movingPlatforms) {
+    if (mp.axis === 'x') {
+      mp.x = mp.baseX + Math.sin(tSec * mp.speed + mp.phase) * mp.range;
+    } else {
+      mp.y = mp.baseY + Math.sin(tSec * mp.speed + mp.phase) * mp.range;
+    }
+  }
 
   // Integrate Y & Platform Collisions
   const prevBottom = player.y + player.h;
   player.y += player.vy * dt;
   player.onGround = false;
 
-  for (const p of platforms) {
+  for (const p of [...platforms, ...movingPlatforms]) {
     const withinX = player.x + player.w > p.x && player.x < p.x + p.w;
     if (withinX && player.vy >= 0 && prevBottom <= p.y + 8 && player.y + player.h >= p.y) {
       player.y = p.y - player.h;
@@ -426,6 +498,10 @@ function update(dt) {
       player.onGround = true;
     }
   }
+
+  // Smooth Camera Follow
+  const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width * 0.4));
+  cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
 
   // Cooling Slag collision
   if (player.onGround) {
@@ -558,6 +634,9 @@ function draw() {
   ctx.fillStyle = lavaGrad;
   ctx.fillRect(0, GROUND_Y - 30, canvas.width, canvas.height - GROUND_Y + 30);
 
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
   // Platforms
   for (const p of platforms) {
     ctx.fillStyle = '#2c211a';
@@ -565,6 +644,15 @@ function draw() {
     ctx.strokeStyle = '#734a28';
     ctx.lineWidth = 2;
     ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+
+  // Moving Platforms
+  for (const mp of movingPlatforms) {
+    ctx.fillStyle = '#3d2c20';
+    ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+    ctx.strokeStyle = '#ff9d3b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
   }
 
   // Cooling Slag Patches
@@ -761,6 +849,8 @@ function draw() {
     ctx.fillText(fn.text, fn.x, fn.y);
   }
   ctx.globalAlpha = 1;
+
+  ctx.restore(); // End world camera transform
 
   // Rhythm Tutorial HUD Bar
   if (tutorial.active) {
