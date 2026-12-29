@@ -170,12 +170,14 @@ function loadLevel(lvl) {
       { x: 1200, y: GROUND_Y - 6, w: 120, h: 10 }
     );
     bells.push(
-      { id: 1, name: 'Lower Forge Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 380, y: 170, radius: 34, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
-      { id: 2, name: 'Upper Catwalk Bell', noteName: 'E4 (329.6 Hz)', freq: 329.63, x: 810, y: 150, radius: 32, color: '#d99043', glowColor: '#ffaa2b', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
-      { id: 3, name: 'Molten Pit Bell', noteName: 'G4 (392.0 Hz)', freq: 392.00, x: 1240, y: 170, radius: 30, color: '#e6a555', glowColor: '#ffd257', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 }
+      { id: 1, group: 'A', name: 'Lower Forge Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 380, y: 170, radius: 34, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 2, group: 'A', name: 'Upper Catwalk Bell', noteName: 'E4 (329.6 Hz)', freq: 329.63, x: 810, y: 150, radius: 32, color: '#d99043', glowColor: '#ffaa2b', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 3, group: 'B', name: 'Molten Pit Bell', noteName: 'G4 (392.0 Hz)', freq: 392.00, x: 1180, y: 170, radius: 30, color: '#e6a555', glowColor: '#ffd257', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
+      { id: 4, group: 'B', name: 'Carillon Spire Bell', noteName: 'A4 (440.0 Hz)', freq: 440.00, x: 1340, y: 170, radius: 28, color: '#f0b869', glowColor: '#ffe07d', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 }
     );
+    chordChallenge.targetSequence = [1, 2, 3, 4];
     startChordChallenge();
-    noteLog.textContent = 'Level 2: Twin-Lane Foundry — Use moving platforms to reach the upper catwalk bells!';
+    noteLog.textContent = 'Level 2: Dual Bell Targets — Activate Group A (1→2) then Group B (3→4) in rhythm!';
   }
 }
 const slagPatches = [
@@ -755,7 +757,8 @@ function draw() {
     ctx.fillStyle = '#e8c499';
     ctx.font = '12px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(bell.noteName.split(' ')[0], bell.x, bell.y + bell.radius + 26);
+    const groupTag = bell.group ? `[${bell.group}] ` : '';
+    ctx.fillText(groupTag + bell.noteName.split(' ')[0], bell.x, bell.y + bell.radius + 26);
 
     // Visual Rhythm Indicator (Approach Ring + Strike Cue)
     if (tutorial.active && !tutorial.completed && tutorial.sequence[tutorial.stepIndex] === bell.id) {
@@ -903,10 +906,11 @@ function draw() {
     ctx.fillStyle = chordChallenge.unlocked ? '#6eff7a' : '#ffaa2b';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'left';
+    const challengeTitle = currentLevel === 2 ? 'DUAL BELL TARGETS (A & B)' : 'FIRST HARMONIC CHORD';
     ctx.fillText(
       chordChallenge.unlocked
-        ? 'FIRST HARMONIC CHORD UNLOCKED!'
-        : `FIRST HARMONIC CHORD  (${chordChallenge.progress}/3)`,
+        ? `${challengeTitle} UNLOCKED!`
+        : `${challengeTitle}  (${chordChallenge.progress}/${chordChallenge.targetSequence.length})`,
       26,
       32
     );
