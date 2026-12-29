@@ -1,0 +1,466 @@
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const noteLog = document.getElementById('noteLog');
+
+// --- Assets ---
+const bgImg = new Image();
+bgImg.src = 'foundry_environment.jpg';
+
+const spriteImg = new Image();
+spriteImg.src = 'player_character_spritesheet.jpg';
+
+// --- Web Audio API Bell Synthesizer ---
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+/**
+ * Synthesizes a resonant bronze bell tone using inharmonic partials.
+ * @param {number} baseFreq - Fundamental frequency in Hz
+ */
+function playBellSound(baseFreq) {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+
+  // Classic bronze bell partial ratios & relative gains
+  const partials = [
+    { ratio: 0.5, gain: 0.35, decay: 2.8 },  // Hum note
+    { ratio: 1.0, gain: 0.65, decay: 2.4 },  // Prime
+    { ratio: 1.2, gain: 0.45, decay: 2.0 },  // Tierce (minor 3rd)
+    { ratio: 1.5, gain: 0.30, decay: 1.6 },  // Quint
+    { ratio: 2.0, gain: 0.40, decay: 1.4 },  // Nominal
+    { ratio: 2.756, gain: 0.18, decay: 0.9 } // Metallic shimmer
+  ];
+
+  const master = audioCtx.createGain();
+  master.gain.setValueAtTime(0.45, now);
+  master.connect(audioCtx.destination);
+
+  partials.forEach((p) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * p.ratio, now);
+
+    // Sharp metallic strike attack, exponential decay
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(p.gain, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + p.decay);
+
+    osc.connect(gain);
+    gain.connect(master);
+
+    osc.start(now);
+    osc.stop(now + p.decay + 0.05);
+  });
+}
+
+// --- Input ---
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'KeyJ' || e.code === 'KeyF') {
+    triggerHammerSwing();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+canvas.addEventListener('mousedown', () => {
+  ensureAudio();
+  triggerHammerSwing();
+});
+
+// --- World & Platforms ---
+const GRAVITY = 1500;
+const GROUND_Y = 500;
+
+const platforms = [
+  { x: 0, y: GROUND_Y, w: 1024, h: 76 },       // Main foundry floor
+  { x: 110, y: 380, w: 190, h: 18 },           // Left mechanical platform
+  { x: 415, y: 330, w: 194, h: 18 },           // Center high platform
+  { x: 724, y: 380, w: 190, h: 18 }            // Right mechanical platform
+];
+
+// --- Three Musical Bells ---
+const bells = [
+  {
+    id: 1,
+    name: 'Foundry Bass Bell',
+    noteName: 'C4 (261.6 Hz)',
+    freq: 261.63,
+    x: 205,
+    y: 250,
+    radius: 36,
+    color: '#cd7f32',
+    glowColor: '#ff7b00',
+    angle: 0,
+    angVel: 0,
+    hitCooldown: 0,
+    ringPulse: 0
+  },
+  {
+    id: 2,
+    name: 'Carillon Heart Bell',
+    noteName: 'E4 (329.6 Hz)',
+    freq: 329.63,
+    x: 512,
+    y: 200,
+    radius: 32,
+    color: '#d99043',
+    glowColor: '#ffaa2b',
+    angle: 0,
+    angVel: 0,
+    hitCooldown: 0,
+    ringPulse: 0
+  },
+  {
+    id: 3,
+    name: 'Crucible Chime Bell',
+    noteName: 'G4 (392.0 Hz)',
+    freq: 392.00,
+    x: 819,
+    y: 250,
+    radius: 28,
+    color: '#e6a555',
+    glowColor: '#ffd257',
+    angle: 0,
+    angVel: 0,
+    hitCooldown: 0,
+    ringPulse: 0
+  }
+];
+
+// --- Player ---
+const player = {
+  x: 100,
+  y: GROUND_Y - 56,
+  w: 38,
+  h: 56,
+  vx: 0,
+  vy: 0,
+  speed: 290,
+  jumpForce: -620,
+  facing: 1,
+  onGround: false,
+  swingTimer: 0,
+  swingDuration: 0.26,
+  hasHitThisSwing: false
+};
+
+// --- Particles & Floating Notes ---
+const particles = [];
+const floatingNotes = [];
+
+function spawnBellFeedback(bell) {
+  bell.ringPulse = 1.0;
+  bell.angVel = (player.x < bell.x ? 1 : -1) * 4.5;
+
+  for (let i = 0; i < 16; i++) {
+    const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+    const spd = 70 + Math.random() * 140;
+    particles.push({
+      x: bell.x,
+      y: bell.y + 10,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 30,
+      life: 0.6 + Math.random() * 0.35,
+      maxLife: 0.95,
+      color: bell.glowColor,
+      size: 2.5 + Math.random() * 2.5
+    });
+  }
+
+  floatingNotes.push({
+    x: bell.x,
+    y: bell.y - bell.radius - 10,
+    vy: -48,
+    life: 1.4,
+    maxLife: 1.4,
+    text: `♪ ${bell.noteName}`,
+    color: bell.glowColor
+  });
+
+  noteLog.textContent = `Struck ${bell.name} — Note: ${bell.noteName}`;
+}
+
+function triggerHammerSwing() {
+  if (player.swingTimer <= 0) {
+    player.swingTimer = player.swingDuration;
+    player.hasHitThisSwing = false;
+  }
+}
+
+// --- Update Loop ---
+let lastTime = performance.now();
+
+function update(dt) {
+  // Horizontal movement
+  let move = 0;
+  if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) move += 1;
+
+  player.vx = move * player.speed;
+  if (move !== 0) player.facing = move;
+
+  // Jump
+  if ((keys['KeyW'] || keys['Space'] || keys['ArrowUp']) && player.onGround) {
+    player.vy = player.jumpForce;
+    player.onGround = false;
+  }
+
+  // Gravity
+  player.vy += GRAVITY * dt;
+
+  // Integrate X
+  player.x += player.vx * dt;
+  player.x = Math.max(12, Math.min(canvas.width - player.w - 12, player.x));
+
+  // Integrate Y & Platform Collisions
+  const prevBottom = player.y + player.h;
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    const withinX = player.x + player.w > p.x && player.x < p.x + p.w;
+    if (withinX && player.vy >= 0 && prevBottom <= p.y + 8 && player.y + player.h >= p.y) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+
+  // Hammer Swing & Bell Hit Detection
+  if (player.swingTimer > 0) {
+    player.swingTimer -= dt;
+
+    if (!player.hasHitThisSwing) {
+      const hammerX = player.x + player.w / 2 + player.facing * 42;
+      const hammerY = player.y + player.h * 0.45;
+      const hammerReach = 44;
+
+      for (const bell of bells) {
+        if (bell.hitCooldown <= 0) {
+          const dx = hammerX - bell.x;
+          const dy = hammerY - bell.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= bell.radius + hammerReach) {
+            playBellSound(bell.freq);
+            spawnBellFeedback(bell);
+            bell.hitCooldown = 0.25;
+            player.hasHitThisSwing = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Update Bells (pendulum physics)
+  for (const bell of bells) {
+    if (bell.hitCooldown > 0) bell.hitCooldown -= dt;
+    if (bell.ringPulse > 0) bell.ringPulse = Math.max(0, bell.ringPulse - dt * 1.4);
+
+    // Simple damped pendulum
+    const stiffness = 18;
+    const damping = 2.6;
+    const angAcc = -stiffness * bell.angle - damping * bell.angVel;
+    bell.angVel += angAcc * dt;
+    bell.angle += bell.angVel * dt;
+  }
+
+  // Update Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 260 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  // Update Floating Notes
+  for (let i = floatingNotes.length - 1; i >= 0; i--) {
+    const fn = floatingNotes[i];
+    fn.y += fn.vy * dt;
+    fn.life -= dt;
+    if (fn.life <= 0) floatingNotes.splice(i, 1);
+  }
+}
+
+// --- Render Loop ---
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Background
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = '#140d09';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Dark vignette & warm foundry floor glow
+  const lavaGrad = ctx.createLinearGradient(0, GROUND_Y - 30, 0, canvas.height);
+  lavaGrad.addColorStop(0, 'rgba(255, 100, 0, 0)');
+  lavaGrad.addColorStop(1, 'rgba(255, 90, 0, 0.32)');
+  ctx.fillStyle = lavaGrad;
+  ctx.fillRect(0, GROUND_Y - 30, canvas.width, canvas.height - GROUND_Y + 30);
+
+  // Platforms
+  for (const p of platforms) {
+    ctx.fillStyle = '#2c211a';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = '#734a28';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+
+  // Bells
+  for (const bell of bells) {
+    // Support chain
+    ctx.strokeStyle = '#5a4a3f';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(bell.x, 0);
+    ctx.lineTo(bell.x, bell.y - bell.radius + 6);
+    ctx.stroke();
+
+    // Shockwave ring when struck
+    if (bell.ringPulse > 0) {
+      ctx.save();
+      ctx.strokeStyle = bell.glowColor;
+      ctx.globalAlpha = bell.ringPulse * 0.8;
+      ctx.lineWidth = 3;
+      const r = bell.radius + (1 - bell.ringPulse) * 65;
+      ctx.beginPath();
+      ctx.arc(bell.x, bell.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bell body
+    ctx.save();
+    ctx.translate(bell.x, bell.y - bell.radius);
+    ctx.rotate(bell.angle);
+    ctx.translate(0, bell.radius);
+
+    ctx.fillStyle = bell.color;
+    ctx.shadowColor = bell.ringPulse > 0 ? bell.glowColor : 'rgba(255, 130, 30, 0.25)';
+    ctx.shadowBlur = bell.ringPulse > 0 ? 28 : 10;
+
+    ctx.beginPath();
+    ctx.moveTo(-bell.radius * 0.55, -bell.radius);
+    ctx.quadraticCurveTo(0, -bell.radius * 1.15, bell.radius * 0.55, -bell.radius);
+    ctx.lineTo(bell.radius * 0.95, bell.radius * 0.65);
+    ctx.lineTo(-bell.radius * 0.95, bell.radius * 0.65);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffcf87';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Clapper
+    ctx.fillStyle = '#3b2414';
+    ctx.beginPath();
+    ctx.arc(0, bell.radius * 0.72, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Bell label
+    ctx.fillStyle = '#e8c499';
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(bell.noteName.split(' ')[0], bell.x, bell.y + bell.radius + 26);
+  }
+
+  // Player (Blacksmith Adventurer)
+  ctx.save();
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  ctx.translate(cx, cy);
+  ctx.scale(player.facing, 1);
+
+  // Armor body
+  ctx.fillStyle = '#4a3525';
+  ctx.fillRect(-13, -10, 26, 30);
+  // Iron chestplate
+  ctx.fillStyle = '#7d736a';
+  ctx.fillRect(-11, -8, 22, 16);
+  // Head & goggles
+  ctx.fillStyle = '#d9a77c';
+  ctx.fillRect(-9, -24, 18, 15);
+  ctx.fillStyle = '#ff9d3b';
+  ctx.fillRect(-2, -20, 10, 5);
+
+  // Hammer
+  const swingProgress = player.swingTimer > 0
+    ? 1 - player.swingTimer / player.swingDuration
+    : 0;
+  const hammerAngle = player.swingTimer > 0
+    ? -1.2 + swingProgress * 2.5
+    : -0.35;
+
+  ctx.save();
+  ctx.translate(6, 0);
+  ctx.rotate(hammerAngle);
+  // Handle
+  ctx.fillStyle = '#5c3a21';
+  ctx.fillRect(0, -3, 28, 6);
+  // Glowing molten hammer head
+  ctx.fillStyle = '#ff7b00';
+  ctx.shadowColor = '#ff7b00';
+  ctx.shadowBlur = player.swingTimer > 0 ? 22 : 10;
+  ctx.fillRect(24, -11, 14, 22);
+  ctx.restore();
+
+  // Swing arc
+  if (player.swingTimer > 0) {
+    ctx.strokeStyle = 'rgba(255, 160, 40, 0.75)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(8, 0, 42, -1.0, 0.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Particles
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Floating Notes
+  for (const fn of floatingNotes) {
+    ctx.globalAlpha = Math.max(0, fn.life / fn.maxLife);
+    ctx.fillStyle = fn.color;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(fn.text, fn.x, fn.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop(now) {
+  const dt = Math.min(0.033, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
