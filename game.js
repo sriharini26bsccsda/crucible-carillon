@@ -109,6 +109,8 @@ const platforms = [
 ];
 
 // --- Cooling Slag Patches ---
+const levers = [];
+
 const risingWater = {
   active: false,
   levelY: 576,
@@ -143,6 +145,7 @@ function loadLevel(lvl) {
   movingPlatforms.length = 0;
   slagPatches.length = 0;
   bells.length = 0;
+  levers.length = 0;
 
   if (lvl === 1) {
     worldWidth = 1024;
@@ -182,6 +185,10 @@ function loadLevel(lvl) {
       { x: 350, y: GROUND_Y - 6, w: 130, h: 10 },
       { x: 780, y: GROUND_Y - 6, w: 140, h: 10 },
       { x: 1200, y: GROUND_Y - 6, w: 120, h: 10 }
+    );
+    levers.push(
+      { x: 200, y: GROUND_Y, w: 24, h: 36, activated: false, submerged: false },
+      { x: 930, y: GROUND_Y, w: 24, h: 36, activated: false, submerged: false }
     );
     bells.push(
       { id: 1, group: 'A', name: 'Lower Forge Bell', noteName: 'C4 (261.6 Hz)', freq: 261.63, x: 380, y: 170, radius: 34, color: '#cd7f32', glowColor: '#ff7b00', angle: 0, angVel: 0, hitCooldown: 0, ringPulse: 0 },
@@ -555,6 +562,28 @@ function update(dt) {
           }
         }
       }
+
+      // Check Lower Control Levers
+      for (const lever of levers) {
+        const dist = Math.hypot(hammerX - (lever.x + lever.w / 2), hammerY - (lever.y - lever.h / 2));
+        if (dist <= 48) {
+          if (lever.submerged) {
+            floatingNotes.push({
+              x: lever.x + lever.w / 2,
+              y: lever.y - lever.h - 14,
+              vy: -32,
+              life: 1.0,
+              maxLife: 1.0,
+              text: 'SUBMERGED!',
+              color: '#ff5252'
+            });
+          } else if (!lever.activated) {
+            lever.activated = true;
+            noteLog.textContent = 'Control Lever activated!';
+          }
+          player.hasHitThisSwing = true;
+        }
+      }
     }
   }
 
@@ -600,6 +629,9 @@ function update(dt) {
       risingWater.targetY = Math.max(risingWater.minY, risingWater.targetY - risingWater.stepAmount);
     }
     risingWater.levelY += (risingWater.targetY - risingWater.levelY) * Math.min(1, dt * 2.5);
+    for (const lever of levers) {
+      lever.submerged = risingWater.levelY <= lever.y - 12;
+    }
   }
 
   // Trigger Level 1 Complete when passing through the opened Acoustic Gate
@@ -680,6 +712,27 @@ function draw() {
     ctx.strokeStyle = '#ff9d3b';
     ctx.lineWidth = 2;
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  }
+
+  // Lower Control Levers
+  for (const lever of levers) {
+    ctx.save();
+    ctx.fillStyle = lever.submerged ? '#3b4b54' : lever.activated ? '#6eff7a' : '#d99043';
+    ctx.fillRect(lever.x, lever.y - 10, lever.w, 10);
+    ctx.strokeStyle = lever.submerged ? '#5c7685' : '#ffaa2b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lever.x + lever.w / 2, lever.y - 10);
+    ctx.lineTo(lever.x + lever.w / 2 + (lever.activated ? 12 : -12), lever.y - lever.h);
+    ctx.stroke();
+
+    if (lever.submerged) {
+      ctx.fillStyle = '#ff6b6b';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SUBMERGED', lever.x + lever.w / 2, lever.y - lever.h - 8);
+    }
+    ctx.restore();
   }
 
   // Cooling Slag Patches
@@ -900,16 +953,21 @@ function draw() {
 
   if (risingWater.active) {
     const secsLeft = Math.max(0, Math.ceil(risingWater.interval - risingWater.timer));
+    const warning = secsLeft <= 3;
     ctx.save();
-    ctx.fillStyle = 'rgba(12, 24, 34, 0.8)';
-    ctx.fillRect(canvas.width - 210, 14, 194, 32);
-    ctx.strokeStyle = '#4da6d9';
+    ctx.fillStyle = warning ? 'rgba(60, 14, 14, 0.88)' : 'rgba(12, 24, 34, 0.8)';
+    ctx.fillRect(canvas.width - 220, 14, 204, 32);
+    ctx.strokeStyle = warning ? '#ff5252' : '#4da6d9';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(canvas.width - 210, 14, 194, 32);
-    ctx.fillStyle = '#9be2ff';
+    ctx.strokeRect(canvas.width - 220, 14, 204, 32);
+    ctx.fillStyle = warning ? '#ff8a8a' : '#9be2ff';
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`WATER SURGE IN: ${secsLeft}s`, canvas.width - 113, 34);
+    ctx.fillText(
+      warning ? `⚠ WATER RISING: ${secsLeft}s!` : `WATER SURGE IN: ${secsLeft}s`,
+      canvas.width - 118,
+      34
+    );
     ctx.restore();
   }
 
